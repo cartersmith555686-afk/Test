@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <title>luibara Store Claim Code Generator</title>
+ <link rel="stylesheet" href="style.css">
+</head>
+<body>
+ <div class="container">
+ <h1>luibara Claim Code Generator</h1>
+ 
+ <div class="input-group">
+ <label>Item Name (e.g., Premium, Vip, Skins)</label>
+ <input type="text" id="itemName" placeholder="Enter item name...">
+ </div>
+
+ <div class="input-group">
+ <label>Quantity</label>
+ <input type="number" id="quantity" value="1" min="1" max="100">
+ </div>
+
+ <button id="generateBtn">Generate Codes</button>
+
+ <div id="resultArea" class="result-area hidden"></div>
+ </div>
+
+ <script src="script.js"></script>
+</body>
+</html>
