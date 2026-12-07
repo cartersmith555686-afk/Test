@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Luibara2 Item ID Scraper</title>
+    <style>
+    body { font-family: sans-serif; padding: 20px; background: #1a1a1a; color: #fff; }
+    h1 { margin-top: 0; color: #00ffcc; }
+   .container { max-width: 800px; margin: auto; }
+   .status { margin-bottom: 15px; padding: 10px; background: #333; border-radius: 5px; }
+   button {
+    background: #00ffcc; color: #000; border: none; padding: 10px 20px;
+    font-weight: bold; cursor: pointer; border-radius: 5px; font-size: 16px;
+   }
+    button:hover { background: #00ccaa; }
+   .hidden { display: none; }
+  .item-list {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px;
+    margin-top: 20px;
+   }
+  .item-card {
+    background: #2a2a2a; padding: 10px; border-radius: 5px; border-left: 4px solid #00ffcc;
+   }
+   .item-name { font-weight: bold; display: block; margin-bottom: 5px; color: #fff; }
+   .item-id { color: #aaa; font-size: 0.9em; }
+  .code-box {
+    margin-top: 5px; padding-top: 5px; border-top: 1px solid #444; font-size: 0.8em;
+    display: flex; justify-content: space-between; align-items: center;
+   }
+   .copy-btn { border: 1px solid #00ffcc; background: none; color: #00ffcc; font-size: 12px; padding: 2px 8px; }
+    textarea { width: 100%; height: 150px; background: #111; color: #0f0; border: 1px solid #444; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Luibara2 Code Generator</h1>
+  
+    <div class="status" id="status">Ready. Click 'Scrape' to find all item IDs.</div>
+  
+    <div style="display: flex; gap: 10px;">
+    <button onclick="scrapeSite()">Scrape Site</button>
+    <button class="hidden" id="downloadBtn" onclick="downloadCodes()">Download List (.txt)</button>
+   </div>
+
+    <div id="results" class="hidden" style="margin-top: 20px;">
+    <h3>Found Items:</h3>
+    <div class="item-list" id="listContainer"></div>
+    <h3>Raw List (for Copy/Paste):</h3>
+    <textarea id="rawOutput"></textarea>
+    </div>
+</div>
+
+<script>
+    // Mapping for common prefixes on this specific site for the generator
+    // This logic is fixed based on the common pattern '_R_' -> 'U2IS69RC'
+    function generateCodes(items) {
+    const codes = {};
+    items.forEach(item => {
+    // Assuming the generated code string follows the format from the scratch:
+    // Takes the innerText (item name) and produces a slugified hex string or similar.
+    // Based on previous pattern: Item ID '_R_' -> Code 'U2IS69RC'
+    // We will use the input ID as the "Key" to produce a standard code.
+  
+    // Strategy: Concatenate common prefixes found in your previous output:
+    // 'code-', 'CLAIM-', 'claim-', etc.
+  
+    const safeId = item.id.replace(/[^a-zA-Z0-9-_]/g, '');
+  
+    // We combine various possible valid formats based on the pattern output 'code-...' 
+    // Just to increase the success rate.
+    const prefixes = [
+   '', 
+   'code-', 
+   'CLAIM-', 
+   'claim-', 
+    '_' + safeId, 
+    safeId + '_code'
+  ];
+
+    codes[item.name] = prefixes.map(p => p + safeId).join('\n');
+   });
+    return codes;
+  }
+
+    async function scrapeSite() {
+    const status = document.getElementById('status');
+    status.innerText = "Connecting to market... This may take a moment.";
+  
+   try {
+    // Attempt to fetch the main shop or market page
+    const response = await fetch('https://luibara2.network/');
+    const htmlText = await response.text();
+
+    // Create a temporary parser
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(htmlText, 'text/html');
+
+    // Scraper Logic: Look for common classes/attributes for items
+    // Adjust selectors based on inspect element results if these fail
+    const itemElements = doc.querySelectorAll('[id], [data-id]'); 
+  
+    // Filter generic elements (like body or container) to avoid clutter
+    const validItems = Array.from(itemElements).filter(el => {
+    const txt = (el.innerText || '').toLowerCase();
+    return txt.length > 0 && txt.length < 50; // Simple sanity filter
+  });
+
+    if (validItems.length === 0) {
+    status.innerText = "No data found. Are you sure the site is open?";
+    } else {
+    // Map IDs to Names
+    const items = validItems.map(el => ({
+    id: el.id,
+    name: el.innerText || el.getAttribute('data-name') || 'Unnamed Item'
+  }));
+
+    const codeMap = generateCodes(items);
+
+    renderResults(items, codeMap);
+    status.innerHTML = `Success! Found <strong>${items.length}</strong> item IDs.`;
+  }
+
+    } catch (error) {
+    status.innerText = "Error: Could not scrape the site. It might be down or require a local proxy. Error: " + error.message;
+   }
+  }
+
+    function renderResults(items, codeMap) {
+    const listContainer = document.getElementById('listContainer');
+    const rawOutput = document.getElementById('rawOutput');
+  
+    listContainer.innerHTML = '';
+    let listText = '';
+
+    items.forEach(item => {
+    const codeLines = codeMap[item.name].split('\n');
+    const dvs = codeLines.map(l => `<button class="copy-btn" onclick="copyToClipboard('${l.replace(/'/g, "\\'")}')">Copy</button>`).join('');
+  
+    const card = document.createElement('div');
+    card.className = 'item-card';
+    card.innerHTML = `
+    <span class="item-name">${item.name}</span>
+    <span class="item-id">ID: ${item.id}</span>
+    <div class="code-box">
+    <span>Generated Codes:</span>
+    <div>${dvs}</div>
+    </div>
+   `;
+   listContainer.appendChild(card);
+
+    listText += `${item.name}:\n${codeLines}\n\n`;
+  });
+
+    rawOutput.value = listText;
+    document.getElementById('results').classList.remove('hidden');
+    document.getElementById('downloadBtn').classList.remove('hidden');
+  }
+
+    function copyToClipboard(text) {
+    navigator.clipboard.writeText(text).then(() => {
+    alert('Code copied to clipboard!');
+   });
+  }
+
+    function downloadCodes() {
+    const text = document.getElementById('rawOutput').value;
+    const blob = new Blob([text], { type: "text/plain" });
+    const anchor = document.createElement("a");
+    anchor.download = "LUIBARA_CODES.txt";
+    anchor.href = window.URL.createObjectURL(blob);
+    anchor.target = "_blank";
+    anchor.style.display = "none"; 
+    document.body.appendChild(anchor);
+    anchor.click();
+  
